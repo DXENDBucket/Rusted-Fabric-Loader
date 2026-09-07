@@ -5,7 +5,7 @@ This repository provides the Rusted Fabric Loader GameProvider along with suppor
 Current compatibility baseline:
 
 - Rusted Warfare `1.15`
-- Rusted Fabric Loader `0.4.3` / API `0.3.12`
+- Rusted Fabric Loader `0.5.6` / API `0.3.31`
 - mappings `1.1 FINAL` (mapping-only completion + executable gate)
 - Java bytecode level `13`
 

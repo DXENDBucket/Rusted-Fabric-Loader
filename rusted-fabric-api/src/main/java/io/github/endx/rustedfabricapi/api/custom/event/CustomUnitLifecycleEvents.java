@@ -1,5 +1,6 @@
 package io.github.endx.rustedfabricapi.api.custom.event;
 
+import io.github.endx.rustedfabricapi.api.custom.CustomUnitHandle;
 import io.github.endx.rustedfabricapi.api.event.RustedFabricEvent;
 import rustedwarfare.custom.CustomUnit;
 import rustedwarfare.custom.CustomUnitMetadata;
@@ -37,6 +38,19 @@ public final class CustomUnitLifecycleEvents {
                                                initial, statOverrides) -> listener.accept(
                 new CustomUnitMetadataApplyContext(unit, oldMetadata, newMetadata,
                         conversion, initial)));
+    }
+
+    /** Registers a permanent namespace-neutral listener after a custom unit leaves the game. */
+    public static void registerAfterRemoved(Consumer<? super CustomUnitHandle> listener) {
+        if (listener == null) throw new IllegalArgumentException("listener must not be null");
+        AFTER_REMOVED.register(unit -> listener.accept(CustomUnitHandle.of(unit)));
+    }
+
+    /** Registers a removable namespace-neutral listener after a custom unit leaves the game. */
+    public static RustedFabricEvent.Registration subscribeAfterRemoved(
+            Consumer<? super CustomUnitHandle> listener) {
+        if (listener == null) throw new IllegalArgumentException("listener must not be null");
+        return AFTER_REMOVED.subscribe(unit -> listener.accept(CustomUnitHandle.of(unit)));
     }
 
     private static RustedFabricEvent<MetadataApply> metadataEvent() {
