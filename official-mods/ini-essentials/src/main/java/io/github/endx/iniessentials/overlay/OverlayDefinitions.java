@@ -42,6 +42,7 @@ import rustedwarfare.util.UnitConfig;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -261,24 +262,35 @@ public final class OverlayDefinitions {
     }
 
     private static void render(HudDrawContext context, Layer layer) {
-        List<CustomUnit> units = customUnits();
-        if (units.isEmpty()) return;
-        Team player = Teams.player().orElse(null);
-        ArrayList<RenderEntry> entries = new ArrayList<RenderEntry>();
+        final ArrayList<RenderEntry> entries;
         synchronized (BY_METADATA) {
+            if (BY_METADATA.isEmpty()) return;
+            // Decide whether this pass has work before touching the global unit registry.
+            // Metadata identity is significant, including during an in-place unit reload.
+            Map<CustomUnitMetadata, List<CustomUnit>> unitsByMetadata =
+                    new IdentityHashMap<CustomUnitMetadata, List<CustomUnit>>();
             for (Map.Entry<Object, Map<String, Template>> metadataEntry : BY_METADATA.entrySet()) {
-                CustomUnitMetadata metadata = (CustomUnitMetadata) metadataEntry.getKey();
-                boolean hasLayer = false;
                 for (Template template : metadataEntry.getValue().values()) {
                     if (template.layer == layer) {
-                        hasLayer = true;
+                        unitsByMetadata.put((CustomUnitMetadata) metadataEntry.getKey(),
+                                new ArrayList<CustomUnit>());
                         break;
                     }
                 }
-                if (!hasLayer) continue;
-                ArrayList<CustomUnit> matching = new ArrayList<CustomUnit>();
-                for (CustomUnit unit : units) if (unit.unitMetadata == metadata) matching.add(unit);
-                if (matching.isEmpty()) continue;
+            }
+            if (unitsByMetadata.isEmpty()) return;
+            // One snapshot/pass for all requested types instead of a full scan per type.
+            for (Unit unit : Units.snapshot()) {
+                if (!(unit instanceof CustomUnit)) continue;
+                CustomUnit custom = (CustomUnit) unit;
+                List<CustomUnit> matching = unitsByMetadata.get(custom.unitMetadata);
+                if (matching != null) matching.add(custom);
+            }
+            Team player = Teams.player().orElse(null);
+            entries = new ArrayList<RenderEntry>();
+            for (Map.Entry<Object, Map<String, Template>> metadataEntry : BY_METADATA.entrySet()) {
+                List<CustomUnit> matching = unitsByMetadata.get(metadataEntry.getKey());
+                if (matching == null || matching.isEmpty()) continue;
                 for (Template template : metadataEntry.getValue().values()) {
                     if (template.layer != layer) continue;
                     if (!template.maskRender
@@ -298,12 +310,6 @@ public final class OverlayDefinitions {
             if (template.maskName != null && template.maskName.equalsIgnoreCase(name)) return true;
         }
         return false;
-    }
-
-    private static List<CustomUnit> customUnits() {
-        ArrayList<CustomUnit> result = new ArrayList<CustomUnit>();
-        for (Unit unit : Units.snapshot()) if (unit instanceof CustomUnit) result.add((CustomUnit) unit);
-        return result;
     }
 
     private static boolean fogVisible(CustomUnit unit, FogVisibility visibility, Team player) {

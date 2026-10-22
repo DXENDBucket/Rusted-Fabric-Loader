@@ -75,6 +75,7 @@ public final class GlobalDecalLayerDefinitions {
     }
 
     private static void draw(WorldLayerDrawContext context, GlobalLayer layer) {
+        if (!hasLayer(layer)) return;
         int count = context.visibleObjectCount();
         for (int index = 0; index < count; index++) {
             GameObject object = context.visibleObject(index);
@@ -88,6 +89,15 @@ public final class GlobalDecalLayerDefinitions {
             // non-shadow image while the surrounding world event supplies the global ordering.
             DecalBehavior.drawLayerAtPoint(unit, context.delta(), DecalLayer.INACTIVE,
                     decals, null);
+        }
+    }
+
+    private static boolean hasLayer(GlobalLayer layer) {
+        synchronized (BY_METADATA) {
+            for (LayerLists lists : BY_METADATA.values()) {
+                if (!lists.get(layer).isEmpty()) return true;
+            }
+            return false;
         }
     }
 

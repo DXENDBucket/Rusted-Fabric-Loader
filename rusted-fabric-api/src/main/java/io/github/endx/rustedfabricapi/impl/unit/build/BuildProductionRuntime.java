@@ -23,14 +23,16 @@ public final class BuildProductionRuntime {
     private BuildProductionRuntime() { }
 
     public static void completed(Unit producer, Unit producedUnit) {
-        if (producer == null || producedUnit == null) return;
+        if (producer == null || producedUnit == null
+                || !BuildProductionEvents.AFTER_COMPLETED.hasListeners()) return;
         BuildProductionEvents.AFTER_COMPLETED.invoker().completed(
                 new ProductionCompletedContext(Units.view(producer), Units.view(producedUnit)));
     }
 
     public static ResourceAmount price(Unit producer, QueueableUnitAction action) {
         ResourceAmount original = action.getPrice();
-        if (producer == null || action.getBuildUnitType() == null) return original;
+        if (!BuildProductionEvents.MODIFY.hasListeners()
+                || producer == null || action.getBuildUnitType() == null) return original;
         ProductionModifierContext context = context(producer, action, original);
         Map<String, Double> changedResources = context.resourceCosts();
         if (context.creditCost() == original.getCredits()
@@ -55,13 +57,15 @@ public final class BuildProductionRuntime {
     }
 
     public static float buildSpeed(Unit producer, QueueableUnitAction action) {
-        if (producer == null || action.getBuildUnitType() == null) return action.getBuildSpeed();
+        if (!BuildProductionEvents.MODIFY.hasListeners()
+                || producer == null || action.getBuildUnitType() == null) return action.getBuildSpeed();
         return context(producer, action, action.getPrice()).buildSpeedMultiplier();
     }
 
     public static String buildDescription(Unit producer, UnitAction action, boolean multiline) {
         String original = CommandInterface.buildActionDescriptionText(action, multiline);
-        if (!(action instanceof QueueableUnitAction) || producer == null) return original;
+        if (!BuildProductionEvents.MODIFY.hasListeners()
+                || !(action instanceof QueueableUnitAction) || producer == null) return original;
         QueueableUnitAction queued = (QueueableUnitAction) action;
         float nativeSpeed = queued.getBuildSpeed();
         float modifiedSpeed = buildSpeed(producer, queued);

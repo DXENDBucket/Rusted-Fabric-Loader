@@ -220,6 +220,16 @@ tasks.register('verifyJavaModDevelopmentWorkspaces', JavaExec) {
 
 check.dependsOn tasks.named('verifyJavaModDevelopmentWorkspaces')
 
+tasks.register('verifyRuntimeBridgeRegressions', JavaExec) {
+    group = 'verification'
+    dependsOn testClasses, ':rusted-fabric-api:classes', ':official-mods:java-mod-menu:classes'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass.set('io.github.endx.rustedfabricloader.RuntimeBridgeRegressionVerification')
+    args project(':rusted-fabric-api').layout.buildDirectory.dir('classes/java/main').get().asFile.absolutePath,
+            project(':official-mods:java-mod-menu').layout.buildDirectory.dir('classes/java/main').get().asFile.absolutePath
+}
+check.dependsOn tasks.named('verifyRuntimeBridgeRegressions')
+
 tasks.withType(JavaCompile).configureEach {
     options.release = 13 // RW:13
 }

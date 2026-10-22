@@ -2,7 +2,6 @@ package io.github.endx.rustedfabricapi.mixin;
 
 import io.github.endx.rustedfabricapi.api.event.GameLifecycleEvents;
 import io.github.endx.rustedfabricapi.api.thread.GameThreadScheduler;
-import io.github.endx.rustedfabricapi.api.scheduler.GameTickScheduler;
 import io.github.endx.rustedfabricapi.api.client.input.KeyBindings;
 import rustedwarfare.core.GameEngine;
 import org.spongepowered.asm.mixin.Mixin;
@@ -30,7 +29,6 @@ public abstract class SlickGameUpdateNamedMixin {
         GameLifecycleEvents.AFTER_FRAME_UPDATE.invoker().afterFrameUpdate(this, gameContainer, delta);
         GameEngine engine = GameEngine.getInstance();
         if (engine != null) {
-            GameTickScheduler.executeUpdateTick(engine.currentTick);
             io.github.endx.rustedfabricapi.api.client.event.ClientTickEvents.END_CLIENT_TICK.invoker()
                     .onEndTick(engine);
         }

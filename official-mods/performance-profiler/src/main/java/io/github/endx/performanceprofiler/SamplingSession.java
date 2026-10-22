@@ -15,12 +15,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** A small async wall-clock sampler; it never instruments or pauses the game thread. */
 final class SamplingSession {
     private static final long SAMPLE_INTERVAL_MILLIS = 10L;
     private static final DateTimeFormatter FILE_TIME =
             DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+    private static final AtomicLong REPORT_IDS = new AtomicLong();
 
     private final Thread target;
     private final long startedNanos = System.nanoTime();
@@ -31,6 +33,7 @@ final class SamplingSession {
     private final Thread worker;
     private volatile boolean running = true;
     private volatile long sampleCount;
+    private volatile long stoppedNanos;
 
     SamplingSession(Thread target) {
         this.target = target;
@@ -43,19 +46,29 @@ final class SamplingSession {
     long sampleCount() { return sampleCount; }
 
     double elapsedSeconds() {
-        return (System.nanoTime() - startedNanos) / 1_000_000_000.0;
+        long end = stoppedNanos;
+        return ((end == 0L ? System.nanoTime() : end) - startedNanos) / 1_000_000_000.0;
+    }
+
+    void requestStop() {
+        if (stoppedNanos == 0L) stoppedNanos = System.nanoTime();
+        running = false;
+        worker.interrupt();
     }
 
     Path stopAndWrite(Path directory, FrameStatistics.Snapshot frames) throws IOException {
-        running = false;
-        worker.interrupt();
+        requestStop();
         try {
-            worker.join(500L);
+            // Runs on the report writer, never the render thread. Do not read mutable sample
+            // maps after a timed join: the sampler might still be writing them.
+            worker.join();
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
+            throw new IOException("Interrupted while waiting for the sampler", interrupted);
         }
         Files.createDirectories(directory);
-        String base = "profile-" + LocalDateTime.now().format(FILE_TIME);
+        String base = "profile-" + LocalDateTime.now().format(FILE_TIME)
+                + "-" + REPORT_IDS.incrementAndGet();
         Path report = directory.resolve(base + ".txt");
         Path collapsed = directory.resolve(base + ".collapsed");
         writeReport(report, frames);
@@ -119,6 +132,21 @@ final class SamplingSession {
             writer.write("frameP95Ms=" + format(frames.frames.p95) + "\n");
             writer.write("frameP99Ms=" + format(frames.frames.p99) + "\n");
             writer.write("onePercentLowFps=" + format(frames.frames.onePercentLowFps()) + "\n");
+            writer.write("legacyFrameBoundary=gameLoop start (background map dependent)\n");
+            writer.write("slickTimingBoundary=Slick update/render callbacks; render end is CPU only, not GPU present or input-to-photon\n");
+            writer.write("uiCorrelation=first observed UI dispatch through next render end; nested dispatches grouped; no raw scripts retained\n");
+            writer.write("uiCorrelationLimit=API-intercepted buttons and asynchronous page changes after render end cannot be attributed to a dispatch\n");
+            writer.write("statisticsWindow=last 600 observations per metric (not whole-session aggregation)\n");
+            writeDistribution(writer, "gameLoop", frames.gameLoop);
+            writeDistribution(writer, "slickFrameInterval", frames.renderFrames);
+            writeDistribution(writer, "slickUpdate", frames.update);
+            writeDistribution(writer, "slickRender", frames.render);
+            writeDistribution(writer, "uiEventToPageShown", frames.menu.eventToShown);
+            writeDistribution(writer, "uiEventToRenderEnd", frames.menu.eventToRenderEnd);
+            writeDistribution(writer, "uiPageShownToRenderEnd", frames.menu.shownToRenderEnd);
+            writer.write("uiEvents=" + frames.menu.events + "\n");
+            writer.write("uiPagesShown=" + frames.menu.pages + "\n");
+            writer.write("lastPage=" + frames.menu.lastPage + "\n");
             writer.write("\nSelf%\tTotal%\tSelf\tTotal\tMethod\n");
             int limit = Math.min(100, sorted.size());
             for (int index = 0; index < limit; index++) {
@@ -141,6 +169,14 @@ final class SamplingSession {
                 writer.newLine();
             }
         }
+    }
+
+    private static void writeDistribution(BufferedWriter writer, String name,
+                                          FrameStatistics.Distribution metric) throws IOException {
+        writer.write(name + "Samples=" + metric.samples + "\n");
+        writer.write(name + "AverageMs=" + format(metric.average) + "\n");
+        writer.write(name + "P95Ms=" + format(metric.p95) + "\n");
+        writer.write(name + "P99Ms=" + format(metric.p99) + "\n");
     }
 
     private double percent(long count) {

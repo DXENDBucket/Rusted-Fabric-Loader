@@ -72,7 +72,7 @@ public final class Sounds {
             throw new IllegalArgumentException("pitch must be positive and finite");
         }
         manager().playGameSoundAtWithPitch(Objects.requireNonNull(sound, "sound"),
-                volume, worldX, worldY, pitch);
+                volume, pitch, worldX, worldY);
     }
 
     public static boolean isMuted() {

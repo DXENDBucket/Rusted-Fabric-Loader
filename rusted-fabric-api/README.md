@@ -13,6 +13,20 @@ Build and verify the official-runtime artifact with:
 ./gradlew.bat :rusted-fabric-api:check :rusted-fabric-api:remapJarToOfficial
 ```
 
+Install `build/libs/official/rusted-fabric-api-<version>.jar` from this module into
+the game's `javamods` directory. The similarly named Jar directly in `build/libs`
+uses development game names and must not be installed into the normal game runtime.
+Keep only one installed API version.
+
+API 0.3.33 advances simulation tasks at the end of each native simulation step,
+including catch-up/replay steps and native Vulkan. Deferred damage from those tasks
+is consumed on the next unit update. Multiplayer peers should all update together;
+do not mix this scheduler behavior with older API versions in a match.
+
+`ClientScreens.replaceList(spec)` refreshes a list without adding a history entry.
+Positional audio dispatches once through the native pitch overload; the public
+`Sounds.playAt(sound, volume, x, y, pitch)` argument order is unchanged.
+
 The source and binary artifacts target the game's Java 13 bytecode level. Development requires
 JDK 17 and the ignored local game input described in the repository README.
 

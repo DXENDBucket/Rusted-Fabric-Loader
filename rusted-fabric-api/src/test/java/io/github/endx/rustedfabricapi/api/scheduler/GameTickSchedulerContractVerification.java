@@ -16,12 +16,34 @@ public final class GameTickSchedulerContractVerification {
     }
 
     public static void verify() {
+        verifyFrameGroupingIndependence();
         verifyOrderingAndFailureIsolation();
         verifyDelayRepeatAndReentrancy();
         verifyCancellationAndScopes();
         verifyValidation();
         GameTickScheduler.clearAll();
         GameSessionRuntime.endCurrent();
+    }
+
+    private static void verifyFrameGroupingIndependence() {
+        require(groupedPulses(new int[] {1,1,1,1,1,1,1,1,1,1})
+                        .equals(groupedPulses(new int[] {1,4,5})),
+                "simulation tasks changed with presentation frame grouping");
+    }
+
+    private static List<Integer> groupedPulses(int[] frames) {
+        GameTickScheduler.clearAll();
+        List<Integer> pulses = new ArrayList<Integer>();
+        AtomicInteger worldTick = new AtomicInteger();
+        GameTickScheduler.repeat(2, 2, () -> pulses.add(worldTick.get()));
+        for (int steps : frames) {
+            for (int step = 0; step < steps; step++) {
+                GameTickScheduler.executeUpdateTick(worldTick.incrementAndGet());
+            }
+        }
+        require(pulses.equals(Arrays.asList(2,4,6,8,10)),
+                "pulse must observe the world at its own simulation tick");
+        return pulses;
     }
 
     private static void verifyOrderingAndFailureIsolation() {

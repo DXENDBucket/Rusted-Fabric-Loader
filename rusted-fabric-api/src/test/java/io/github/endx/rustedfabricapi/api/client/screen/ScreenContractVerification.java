@@ -110,6 +110,7 @@ public final class ScreenContractVerification {
 
         expectIllegal(() -> ListScreenSpec.builder(" ").build());
         expectIllegal(() -> ListScreenEntry.of(" ", "", ""));
+        MainMenuOwnershipVerification.verify();
     }
 
     private static void expectIllegal(Runnable action) {

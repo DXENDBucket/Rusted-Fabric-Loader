@@ -5,7 +5,7 @@ This repository provides the Rusted Fabric Loader GameProvider along with suppor
 Current compatibility baseline:
 
 - Rusted Warfare `1.15`
-- Rusted Fabric Loader `0.5.6` / API `0.3.31`
+- Rusted Fabric Loader `0.5.6` / API `0.3.33`
 - mappings `1.1 FINAL` (mapping-only completion + executable gate)
 - Java bytecode level `13`
 
@@ -359,11 +359,20 @@ by default. Project-owned Fabric IDs use the underscore convention documented in
 
 ## Performance Profiler
 
-The `performance-profiler` official client mod adds an Example Mod-style expandable in-game panel.
-It reports rolling FPS and frame-time percentiles, game-loop time, heap use, and GC totals on both
-OpenGL and Vulkan. Press F8 to toggle the panel or F9 to start/stop the low-overhead Java sampler.
-Completed reports and collapsed stacks are written under `.rusted-fabric/profiles/` in the game
-directory. Player installers include it enabled by default.
+The `performance-profiler` official client mod provides a passive in-game diagnostics panel.
+Press F8 to toggle the panel or F9 to start/stop Java sampling, including from menus without a
+background battle. It measures frame intervals, Slick update/render durations, game-loop time,
+and best-effort UI-event-to-page/render-end latency. Render-end timing does not measure GPU
+presentation or input-to-photon latency; API-owned custom buttons may bypass the native UI-event
+hook. Heap use and GC totals remain available in the panel.
+The HUD uses the world HUD drawing hook and may not be visible in menus without a background
+battle; F9 sampling still works there and reports status to the log. Renderers that do not emit
+Slick lifecycle callbacks retain game-loop metrics but have no samples for the new Slick metrics.
+
+Reports and collapsed stacks are saved asynchronously under `.rusted-fabric/profiles/` in the
+game directory; the game log prints sampling status and the saved path. The HUD does not handle
+mouse clicks, so it cannot act on a click that the game also received. The Windows installer
+offers this diagnostic mod as an opt-in component.
 
 ## Modding with Fabric
 Rusted Fabric Loader uses the standard Fabric mod discovery process and adds a few conveniences for Rusted Warfare:

@@ -30,6 +30,8 @@ dependencies {
     compileOnly "net.fabricmc:fabric-loader:0.18.1"
     compileOnly project(":rusted-fabric-api")
     compileOnly files({ namedGameJarFile() })
+    testImplementation project(":rusted-fabric-api")
+    testImplementation files({ namedGameJarFile() })
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -527,6 +529,16 @@ tasks.register('verifyIniEssentialsMetadata') {
 }
 
 check.dependsOn tasks.named('verifyIniEssentialsMetadata')
+
+tasks.register('verifyOptionalRenderPaths', JavaExec) {
+    group = 'verification'
+    description = 'Checks unused render features and nested decal swap lifecycle without a game window.'
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass.set('io.github.endx.iniessentials.OptionalRenderPathVerification')
+}
+
+check.dependsOn tasks.named('verifyOptionalRenderPaths')
 
 tasks.register('remapJarToOfficial', JavaExec) {
     group = 'rusted fabric'

@@ -205,12 +205,16 @@ public final class ScreenRuntime {
     public static void clearHistory() { requireEngine().clearHistory(); }
 
     public static void openList(ListScreenSpec spec) {
+        openList(spec, true);
+    }
+
+    public static void openList(ListScreenSpec spec, boolean addHistory) {
         ListScreenSpec checked = java.util.Objects.requireNonNull(spec, "spec");
         Map<String, Object> metadata = new LinkedHashMap<String, Object>();
         metadata.put(LIST_PAGE_KEY, Boolean.TRUE);
         metadata.put(LIST_SPEC_KEY, checked);
         metadata.put("title", checked.title());
-        requireEngine().setDocument("mods.rml", new java.util.HashMap<String, Object>(metadata));
+        requireEngine().setDocument("mods.rml", new java.util.HashMap<String, Object>(metadata), addHistory);
     }
 
     /** Handles the small set of opaque events owned by API list pages. */

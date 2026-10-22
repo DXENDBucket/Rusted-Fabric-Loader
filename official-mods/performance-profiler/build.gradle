@@ -31,6 +31,8 @@ dependencies {
     compileOnly "net.fabricmc:sponge-mixin:0.13.4+mixin.0.8.5"
     compileOnly project(":rusted-fabric-api")
     compileOnly files({ namedGameJarFile() })
+    testImplementation project(":rusted-fabric-api")
+    testImplementation files({ namedGameJarFile() })
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -73,6 +75,16 @@ tasks.register('verifyPerformanceProfiler') {
 }
 
 check.dependsOn tasks.named('verifyPerformanceProfiler')
+
+tasks.register('verifyProfilerTiming', JavaExec) {
+    group = 'verification'
+    description = 'Verifies menu/frame timing, UI correlation, and nonblocking report submission.'
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass.set('io.github.endx.performanceprofiler.ProfilerTimingVerification')
+}
+
+check.dependsOn tasks.named('verifyProfilerTiming')
 
 tasks.register('remapJarToOfficial', JavaExec) {
     group = 'rusted fabric'

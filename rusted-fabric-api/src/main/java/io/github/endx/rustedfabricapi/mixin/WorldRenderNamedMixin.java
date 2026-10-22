@@ -41,6 +41,8 @@ public abstract class WorldRenderNamedMixin {
             at = @At("RETURN"), require = 1)
     private void rustedfabricapi$afterWorldRender(CanvasDrawTarget canvas, float delta,
                                                    CallbackInfo ci) {
+        // Even an empty draw changes the native clip state and flushes Slick's batch.
+        if (!WorldRenderEvents.AFTER_WORLD.hasListeners()) return;
         RustedWarfareGameEngine engine = (RustedWarfareGameEngine) (Object) this;
         GraphicsEngine graphics = engine.renderGraphicsEngine;
         if (!engine.hasLoadedLevel || graphics == null || !(engine.zoom > 0.0F)

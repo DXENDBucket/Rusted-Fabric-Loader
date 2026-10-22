@@ -4,6 +4,9 @@ import io.github.endx.rustedfabricapi.api.client.event.HudRenderEvents;
 import io.github.endx.rustedfabricapi.api.client.input.ClientInputEvents;
 import io.github.endx.rustedfabricapi.api.client.input.KeyBindings;
 import io.github.endx.rustedfabricapi.api.client.input.ModKeyBinding;
+import io.github.endx.rustedfabricapi.api.client.screen.ScreenEvents;
+import io.github.endx.rustedfabricapi.api.event.GameLifecycleEvents;
+import io.github.endx.rustedfabricapi.api.event.UiScriptEvents;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -20,9 +23,18 @@ public final class PerformanceProfiler implements ClientModInitializer {
         ModKeyBinding sampling = KeyBindings.register(MOD_ID + ":toggle_sampling",
                 "Start/stop performance sampling", "Performance Profiler", "F9");
         RUNTIME.install(FabricLoader.getInstance().getGameDir(), hud, sampling);
-        ClientInputEvents.MOUSE_MOVED.register(RUNTIME::pointerMoved);
-        ClientInputEvents.MOUSE_DRAGGED.register(RUNTIME::pointerMoved);
-        ClientInputEvents.MOUSE_RELEASED.register(RUNTIME::pointerReleased);
+        ClientInputEvents.KEY_PRESSED.register(RUNTIME::keyboardInput);
+        ClientInputEvents.KEY_RELEASED.register(RUNTIME::keyboardInput);
+        GameLifecycleEvents.BEFORE_FRAME_UPDATE.register((renderer, container, delta) ->
+                RUNTIME.updateStarted());
+        GameLifecycleEvents.AFTER_FRAME_UPDATE.register((renderer, container, delta) ->
+                RUNTIME.updateFinished());
+        GameLifecycleEvents.BEFORE_FRAME_RENDER.register((renderer, container, graphics) ->
+                RUNTIME.renderStarted());
+        GameLifecycleEvents.AFTER_FRAME_RENDER.register(renderer -> RUNTIME.renderFinished());
+        UiScriptEvents.BEFORE_UI_EVENT_HANDLED.register((engine, ignoredEvent) ->
+                RUNTIME.uiEventStarted());
+        ScreenEvents.OPENED.register(document -> RUNTIME.pageShown(document.path()));
         HudRenderEvents.AFTER_HUD.register((gameInterface, context) ->
                 RUNTIME.drawHud(context));
         Runtime.getRuntime().addShutdownHook(

@@ -31,4 +31,7 @@ public final class ClientScreens {
 
     /** Opens a native, touch-scrollable list page and adds the current page to history. */
     public static void openList(ListScreenSpec spec) { ScreenRuntime.openList(spec); }
+
+    /** Replaces the active page without adding it to history; keeps the existing Back target. */
+    public static void replaceList(ListScreenSpec spec) { ScreenRuntime.openList(spec, false); }
 }

@@ -137,7 +137,7 @@ public final class GameTickScheduler {
         return cancelled;
     }
 
-    /** Backend bridge called once at the update scheduler phase. */
+    /** Backend bridge called after each native simulation step, never once per rendered frame. */
     public static TickExecutionReport executeUpdateTick(int nativeTick) {
         final long advanced;
         final List<ScheduledGameTask> due = new ArrayList<ScheduledGameTask>();

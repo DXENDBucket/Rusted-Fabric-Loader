@@ -39,26 +39,11 @@ public abstract class SoundEnginePlaybackNamedMixin {
                 SoundPlayback.nonPositional(sound, SoundPlayback.Scope.GLOBAL, volume));
     }
 
-    @Inject(method = "playGameSoundAt(Lrustedwarfare/client/audio/GameSound;FFF)V",
-            at = @At("HEAD"), cancellable = true, require = 1)
-    private void rustedfabricapi$beforePosition(GameSound sound, float volume,
-            float x, float y, CallbackInfo ci) {
-        if (SoundEvents.BEFORE_PLAY.invoker().beforePlay(engine(),
-                SoundPlayback.positional(sound, volume, x, y, 1.0F))) ci.cancel();
-    }
-
-    @Inject(method = "playGameSoundAt(Lrustedwarfare/client/audio/GameSound;FFF)V",
-            at = @At("RETURN"), require = 1)
-    private void rustedfabricapi$afterPosition(GameSound sound, float volume,
-            float x, float y, CallbackInfo ci) {
-        SoundEvents.AFTER_PLAY.invoker().afterPlay(engine(),
-                SoundPlayback.positional(sound, volume, x, y, 1.0F));
-    }
-
+    // The no-pitch overload delegates here; hook only the implementation to avoid duplicates.
     @Inject(method = "playGameSoundAtWithPitch(Lrustedwarfare/client/audio/GameSound;FFFF)V",
             at = @At("HEAD"), cancellable = true, require = 1)
     private void rustedfabricapi$beforePositionPitch(GameSound sound, float volume,
-            float x, float y, float pitch, CallbackInfo ci) {
+            float pitch, float x, float y, CallbackInfo ci) {
         if (SoundEvents.BEFORE_PLAY.invoker().beforePlay(engine(),
                 SoundPlayback.positional(sound, volume, x, y, pitch))) ci.cancel();
     }
@@ -66,7 +51,7 @@ public abstract class SoundEnginePlaybackNamedMixin {
     @Inject(method = "playGameSoundAtWithPitch(Lrustedwarfare/client/audio/GameSound;FFFF)V",
             at = @At("RETURN"), require = 1)
     private void rustedfabricapi$afterPositionPitch(GameSound sound, float volume,
-            float x, float y, float pitch, CallbackInfo ci) {
+            float pitch, float x, float y, CallbackInfo ci) {
         SoundEvents.AFTER_PLAY.invoker().afterPlay(engine(),
                 SoundPlayback.positional(sound, volume, x, y, pitch));
     }

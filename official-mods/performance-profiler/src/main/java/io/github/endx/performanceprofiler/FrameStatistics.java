@@ -13,6 +13,36 @@ final class FrameStatistics {
     private int loopCount;
     private long lastFrameStarted;
     private long activeFrameStarted;
+    private final Window renderIntervals = new Window();
+    private final Window renderTimes = new Window();
+    private final Window updateTimes = new Window();
+    private final MenuTimingStatistics menu = new MenuTimingStatistics();
+    private long lastRenderStarted = -1L;
+    private long activeRenderStarted = -1L;
+    private long activeUpdateStarted = -1L;
+
+    void updateStarted(long now) { activeUpdateStarted = now; }
+
+    void updateFinished(long now) {
+        if (activeUpdateStarted >= 0L) updateTimes.add(nanosToMillis(now - activeUpdateStarted));
+        activeUpdateStarted = -1L;
+    }
+
+    void renderStarted(long now) {
+        if (lastRenderStarted >= 0L) renderIntervals.add(nanosToMillis(now - lastRenderStarted));
+        lastRenderStarted = now;
+        activeRenderStarted = now;
+    }
+
+    void renderFinished(long now) {
+        if (activeRenderStarted < 0L) return;
+        renderTimes.add(nanosToMillis(now - activeRenderStarted));
+        activeRenderStarted = -1L;
+        menu.renderFinished(now);
+    }
+
+    void uiEventStarted(long now) { menu.eventStarted(now); }
+    void pageShown(String path, long now) { menu.pageShown(path, now); }
 
     void frameStarted(long now) {
         if (lastFrameStarted != 0L) {
@@ -39,11 +69,19 @@ final class FrameStatistics {
         loopCount = 0;
         lastFrameStarted = 0L;
         activeFrameStarted = 0L;
+        lastRenderStarted = -1L;
+        activeRenderStarted = -1L;
+        activeUpdateStarted = -1L;
+        renderIntervals.reset();
+        renderTimes.reset();
+        updateTimes.reset();
+        menu.reset();
     }
 
     Snapshot snapshot() {
         return new Snapshot(summarize(frameIntervals, frameCount),
-                summarize(gameLoopTimes, loopCount));
+                summarize(gameLoopTimes, loopCount), renderIntervals.snapshot(),
+                updateTimes.snapshot(), renderTimes.snapshot(), menu.snapshot());
     }
 
     private static Distribution summarize(double[] values, int count) {
@@ -74,11 +112,36 @@ final class FrameStatistics {
     static final class Snapshot {
         final Distribution frames;
         final Distribution gameLoop;
+        final Distribution renderFrames;
+        final Distribution update;
+        final Distribution render;
+        final MenuTimingStatistics.Snapshot menu;
 
-        Snapshot(Distribution frames, Distribution gameLoop) {
+        Snapshot(Distribution frames, Distribution gameLoop, Distribution renderFrames,
+                 Distribution update, Distribution render, MenuTimingStatistics.Snapshot menu) {
             this.frames = frames;
             this.gameLoop = gameLoop;
+            this.renderFrames = renderFrames;
+            this.update = update;
+            this.render = render;
+            this.menu = menu;
         }
+    }
+
+    static final class Window {
+        private final double[] values = new double[WINDOW];
+        private int index;
+        private int count;
+
+        void add(double value) {
+            if (!Double.isFinite(value) || value < 0.0) return;
+            values[index] = value;
+            index = (index + 1) % WINDOW;
+            if (count < WINDOW) count++;
+        }
+
+        void reset() { index = 0; count = 0; }
+        Distribution snapshot() { return summarize(values, count); }
     }
 
     static final class Distribution {

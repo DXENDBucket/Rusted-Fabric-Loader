@@ -200,8 +200,13 @@ public final class DecalMaskDefinitions {
 
     private static void beforeLayer(CustomUnit unit, float delta, Object layer,
                                     List<DecalTemplate> decals) {
+        Deque<LayerState> states = STATES.get();
+        // Keep nested before/after calls paired whenever an outer layer has pending swaps.
+        if (states.isEmpty() && MASKS.isEmpty() && MASK_SOURCES.isEmpty() && BARS.isEmpty()) {
+            return;
+        }
         LayerState state = new LayerState();
-        STATES.get().push(state);
+        states.push(state);
         try {
             for (DecalTemplate decal : decals) {
                 if (MASK_SOURCES.containsKey(decal)
@@ -227,7 +232,7 @@ public final class DecalMaskDefinitions {
             }
         } catch (RuntimeException failure) {
             state.restore();
-            STATES.get().pop();
+            states.pop();
             throw failure;
         }
     }
@@ -291,7 +296,7 @@ public final class DecalMaskDefinitions {
         Deque<LayerState> states = STATES.get();
         if (states.isEmpty()) return;
         states.pop().restore();
-        if (states.isEmpty()) STATES.remove();
+        // The empty stack retains no unit/image state and is reused by the next native layer.
     }
 
     private static final class MaskConfig {

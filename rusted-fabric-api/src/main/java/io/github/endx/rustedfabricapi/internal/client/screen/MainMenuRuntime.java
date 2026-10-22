@@ -69,19 +69,31 @@ public final class MainMenuRuntime {
                 ? parent.element.getChild(parent.index + 1) : null;
         for (MainMenuButton contribution : registered()) {
             if (document.getElementById(elementId(contribution.id())) != null) continue;
-            Element button = originalButton.cloneAndFix();
-            button.setAttribute("id", elementId(contribution.id()));
-            button.setAttribute("onclick", ACTION_PREFIX + contribution.id());
-            String label = contribution.label();
-            button.setClassNames("");
-            setButtonText(button, label);
-            // Match RootScript.convertTextOnPage: the Unicode class belongs to the
-            // button, not its cloned shadow paragraph. Putting it on both paragraphs
-            // causes the shadow itself to inherit the hover colour.
-            button.loadCharsetIfNeededWithCurrentText();
-            insert(parent.element, button, before);
+            // Keep the clone's initial reference until configuration and insertion finish.
+            // The parent retains its own reference on insertion, just as in native Root.
+            Element button = originalButton.clone();
+            try {
+                button.setAttribute("id", elementId(contribution.id()));
+                button.setAttribute("onclick", ACTION_PREFIX + contribution.id());
+                String label = contribution.label();
+                button.setClassNames("");
+                setButtonText(button, label);
+                // Match RootScript.convertTextOnPage: the Unicode class belongs to the
+                // button, not its cloned shadow paragraph. Putting it on both paragraphs
+                // causes the shadow itself to inherit the hover colour.
+                button.loadCharsetIfNeededWithCurrentText();
+                insert(parent.element, button, before);
+            } finally {
+                button.removeReference();
+            }
             if (spacerTemplate != null) {
-                insert(parent.element, spacerTemplate.cloneAndFix(), before);
+                Element spacer = spacerTemplate.clone();
+                try {
+                    spacer.setClassNames(spacerTemplate.getClassNames());
+                    insert(parent.element, spacer, before);
+                } finally {
+                    spacer.removeReference();
+                }
             }
         }
     }

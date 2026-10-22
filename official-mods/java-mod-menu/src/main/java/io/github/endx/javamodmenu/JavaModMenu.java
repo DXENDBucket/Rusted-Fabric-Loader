@@ -40,6 +40,10 @@ public final class JavaModMenu implements ClientModInitializer {
     }
 
     private static void open() {
+        open(false);
+    }
+
+    private static void open(boolean replace) {
         List<ModContainer> mods = new ArrayList<ModContainer>(
                 FabricLoader.getInstance().getAllMods());
         Collections.sort(mods, Comparator
@@ -80,7 +84,8 @@ public final class JavaModMenu implements ClientModInitializer {
             }
             page.add(ListScreenEntry.of(displayName(metadata), details, description));
         }
-        ClientScreens.openList(page.build());
+        if (replace) ClientScreens.replaceList(page.build());
+        else ClientScreens.openList(page.build());
     }
 
     private static void reloadResources() {
@@ -95,7 +100,7 @@ public final class JavaModMenu implements ClientModInitializer {
             lastReloadSummary = tr("screen.reload_error", "Reload failed: {0}",
                     clean(failure.getMessage()));
         }
-        open();
+        open(true);
     }
 
     private static boolean canOpenWorkspaceRoot() {
