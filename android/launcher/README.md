@@ -40,6 +40,13 @@ The v0.1.0 public APK used the `.debug` application ID and the repository mainta
 Android debug certificate. Current release builds temporarily retain those identities so that
 v0.1.0 users receive a true in-place update, while the release build itself is non-debuggable.
 
+If the original signing key is temporarily unavailable, pass
+`-PrustedFabricUnsignedRelease=true` when building `:app:assembleRelease` and
+`:app:verifyNoGamePayload`. This verifies the unsigned release APK without creating a new signing
+identity. The resulting `app-release-unsigned.apk` must be signed with the original key before
+it can be installed as an update. The default Windows location of that key is
+`%USERPROFILE%\.android\debug.keystore` on the machine used for the original release.
+
 The application contains only Loader-owned code and reviewed third-party runtime components.
 `verifyNoGamePayload` rejects APKs that contain Rusted Warfare classes or game payloads.
 
@@ -50,7 +57,7 @@ Those retired implementations are not compiled, packaged, detected, or offered i
 
 Requirements:
 
-- JDK 17
+- JDK 17 or 21 (the launcher still compiles to Java 17)
 - Android SDK platform 35 and Build Tools 35.0.0
 - NDK 27.2.12479018
 - CMake 3.22.1

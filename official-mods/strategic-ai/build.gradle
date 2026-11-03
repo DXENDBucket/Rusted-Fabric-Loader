@@ -43,6 +43,11 @@ processResources {
     filesMatching("fabric.mod.json") {
         expand "version": project.version
     }
+    // Keep the packaged policy hash identical across LF and Windows CRLF checkouts.
+    filesMatching('strategic_ai/policy-v1.txt') {
+        filter(org.apache.tools.ant.filters.FixCrLfFilter,
+                eol: org.apache.tools.ant.filters.FixCrLfFilter.CrLf.newInstance('lf'))
+    }
 }
 
 jar {

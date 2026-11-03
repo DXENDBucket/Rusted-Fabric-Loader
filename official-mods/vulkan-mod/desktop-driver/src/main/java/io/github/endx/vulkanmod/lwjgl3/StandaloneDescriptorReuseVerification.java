@@ -36,8 +36,12 @@ public final class StandaloneDescriptorReuseVerification {
                     "shader-only material split allocated another descriptor");
 
             driver.destroyTexture(firstTexture);
-            for (int attempt = 0; attempt < 12
-                    && stat(driver, "descriptor.recycled") == 0L; attempt++) {
+            // CPU submissions can outrun the GPU. Allow completed fences to be observed
+            // instead of assuming that twelve immediately submitted frames imply retirement.
+            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(3);
+            while (stat(driver, "descriptor.recycled") == 0L
+                    && System.nanoTime() < deadline) {
+                java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
                 present(driver, VulkanFrameCommands.builder(16, 16)
                         .clear(0, 0, 0, 1).build());
             }

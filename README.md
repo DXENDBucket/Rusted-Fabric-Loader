@@ -100,6 +100,20 @@ an uppercase `.APK` extension for direct community-file distribution. Vulkan Mod
 independent artifact and in the Android launcher; Strategic AI and Example Mod remain development
 artifacts and are intentionally excluded from this player bundle.
 
+To package only the Windows update with the unsigned installer (no Android SDK or local signing
+certificate required), use JDK 17 or 21 and run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/prepare-release-output.ps1 -Platform Windows -UnsignedWindows
+```
+
+Add `-SkipBuild` only after the corresponding installer and distribution checks have passed for
+the current revision. This produces the Windows installer, official runtime mod Jars, the INI
+reference workbook, and `SHA256SUMS.txt` in the same versioned output directory.
+For an unsigned Android verification artifact awaiting the original release key, use
+`-UnsignedAndroid` with the default `All` platform. Its filename explicitly contains `UNSIGNED`;
+sign it with the original key before distribution as an installable update.
+
 For development-only direct installation, use `installToGameDir` to build and install the loader
 artifacts into an existing Rusted Warfare directory:
 

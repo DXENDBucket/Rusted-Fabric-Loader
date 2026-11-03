@@ -1,30 +1,29 @@
 [CmdletBinding()]
 param(
-    [switch]$SkipBuild
+    [switch]$SkipBuild,
+    [ValidateSet('All', 'Windows')][string]$Platform = 'All',
+    [switch]$UnsignedWindows,
+    [switch]$UnsignedAndroid
 )
 
 $ErrorActionPreference = 'Stop'
 $RepositoryRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $VersionFile = Join-Path $RepositoryRoot 'versions.properties'
-$ConfiguredJavaHome = $env:JAVA_HOME
-if (!$ConfiguredJavaHome -or !(Test-Path -LiteralPath (Join-Path $ConfiguredJavaHome 'bin/java.exe'))) {
-    $ConfiguredJavaHome = 'C:\Program Files\Java\jdk-17'
-}
-if (!(Test-Path -LiteralPath (Join-Path $ConfiguredJavaHome 'bin/java.exe'))) {
-    throw 'JDK 17 is required. Set JAVA_HOME to an installed JDK 17 directory.'
-}
-$JavaReleaseFile = Join-Path $ConfiguredJavaHome 'release'
-$JavaReleaseText = if (Test-Path -LiteralPath $JavaReleaseFile -PathType Leaf) {
-    [System.IO.File]::ReadAllText($JavaReleaseFile)
-} else {
-    ''
-}
-if ($JavaReleaseText -notmatch '(?m)^JAVA_VERSION="17(?:\.|"|-)') {
-    $FallbackJavaHome = 'C:\Program Files\Java\jdk-17'
-    if (!(Test-Path -LiteralPath (Join-Path $FallbackJavaHome 'bin/java.exe'))) {
-        throw "JAVA_HOME does not point to JDK 17: $ConfiguredJavaHome"
+$ConfiguredJavaHome = $null
+foreach ($CandidateJavaHome in @($env:JAVA_HOME, 'C:\Program Files\Java\jdk-17',
+        'C:\Program Files\Java\jdk-21')) {
+    if (!$CandidateJavaHome) { continue }
+    $JavaReleaseFile = Join-Path $CandidateJavaHome 'release'
+    if ((Test-Path -LiteralPath (Join-Path $CandidateJavaHome 'bin/java.exe')) -and
+            (Test-Path -LiteralPath $JavaReleaseFile -PathType Leaf) -and
+            ([System.IO.File]::ReadAllText($JavaReleaseFile) -match
+                '(?m)^JAVA_VERSION="(?:17|21)(?:\.|"|-)')) {
+        $ConfiguredJavaHome = $CandidateJavaHome
+        break
     }
-    $ConfiguredJavaHome = $FallbackJavaHome
+}
+if (!$ConfiguredJavaHome) {
+    throw 'JDK 17 or 21 is required. Set JAVA_HOME to a supported JDK directory.'
 }
 $env:JAVA_HOME = $ConfiguredJavaHome
 $env:PATH = (Join-Path $ConfiguredJavaHome 'bin') + [System.IO.Path]::PathSeparator + $env:PATH
@@ -72,7 +71,7 @@ function Copy-RequiredArtifact {
 
 $Versions = Read-Versions
 foreach ($key in @('loader', 'api', 'javaModMenu', 'iniEssentials', 'performanceProfiler',
-        'vulkanMod', 'strategicAi')) {
+        'vulkanMod')) {
     if (!$Versions.ContainsKey($key) -or !$Versions[$key]) {
         throw "Missing $key in versions.properties"
     }
@@ -94,13 +93,20 @@ if (!$OutputDirectory.StartsWith($OutputRoot + [System.IO.Path]::DirectorySepara
 }
 
 if (!$SkipBuild) {
+    $WindowsBuildTask = if ($UnsignedWindows) { 'windowsInstaller' } else {
+        'windowsInstallerEndXiomDevSigned'
+    }
     Invoke-Checked -Executable (Join-Path $RepositoryRoot 'gradlew.bat') `
-        -Arguments @('windowsInstallerEndXiomDevSigned', 'verifyDistribution', '--console=plain') `
+        -Arguments @($WindowsBuildTask, 'verifyDistribution', '--console=plain') `
         -WorkingDirectory $RepositoryRoot
-    Invoke-Checked -Executable (Join-Path $RepositoryRoot 'gradlew.bat') `
-        -Arguments @('-p', 'android/launcher', ':app:assembleRelease',
-            ':app:verifyNoGamePayload', '--console=plain') `
-        -WorkingDirectory $RepositoryRoot
+    if ($Platform -eq 'All') {
+        $AndroidArguments = @('-p', 'android/launcher', ':app:assembleRelease',
+                ':app:verifyNoGamePayload', '--console=plain')
+        if ($UnsignedAndroid) { $AndroidArguments += '-PrustedFabricUnsignedRelease=true' }
+        Invoke-Checked -Executable (Join-Path $RepositoryRoot 'gradlew.bat') `
+            -Arguments $AndroidArguments `
+            -WorkingDirectory $RepositoryRoot
+    }
     $ReferenceRoot = Join-Path $RepositoryRoot 'official-mods/ini-essentials'
     Invoke-Checked -Executable 'python' `
         -Arguments @('docs/generate_reference.py', '--check') `
@@ -112,12 +118,26 @@ if (Test-Path -LiteralPath $OutputDirectory) {
 }
 New-Item -ItemType Directory -Path $OutputDirectory | Out-Null
 
-Copy-RequiredArtifact `
-    -Source (Join-Path $RepositoryRoot "installer/windows/build/dist/Rusted-Fabric-Installer-$($Versions.loader)-EndXiom-dev-signed.exe") `
-    -DestinationName "Rusted-Fabric-Installer-$($Versions.loader)-Windows-x64-EndXiom-self-signed.exe"
-Copy-RequiredArtifact `
-    -Source (Join-Path $RepositoryRoot 'android/launcher/app/build/outputs/apk/release/app-release.apk') `
-    -DestinationName "Rusted-Fabric-Android-Launcher-$AndroidVersion-arm64-v8a.APK"
+if ($UnsignedWindows) {
+    Copy-RequiredArtifact `
+        -Source (Join-Path $RepositoryRoot "installer/windows/build/dist/Rusted-Fabric-Installer-$($Versions.loader).exe") `
+        -DestinationName "Rusted-Fabric-Installer-$($Versions.loader)-Windows-x64.exe"
+} else {
+    Copy-RequiredArtifact `
+        -Source (Join-Path $RepositoryRoot "installer/windows/build/dist/Rusted-Fabric-Installer-$($Versions.loader)-EndXiom-dev-signed.exe") `
+        -DestinationName "Rusted-Fabric-Installer-$($Versions.loader)-Windows-x64-EndXiom-self-signed.exe"
+}
+if ($Platform -eq 'All') {
+    if ($UnsignedAndroid) {
+        Copy-RequiredArtifact `
+            -Source (Join-Path $RepositoryRoot 'android/launcher/app/build/outputs/apk/release/app-release-unsigned.apk') `
+            -DestinationName "Rusted-Fabric-Android-Launcher-$AndroidVersion-arm64-v8a-UNSIGNED.APK"
+    } else {
+        Copy-RequiredArtifact `
+            -Source (Join-Path $RepositoryRoot 'android/launcher/app/build/outputs/apk/release/app-release.apk') `
+            -DestinationName "Rusted-Fabric-Android-Launcher-$AndroidVersion-arm64-v8a.APK"
+    }
+}
 Copy-RequiredArtifact `
     -Source (Join-Path $RepositoryRoot "rusted-fabric-api/build/libs/official/rusted-fabric-api-$($Versions.api).jar") `
     -DestinationName "rusted-fabric-api-$($Versions.api).jar"
@@ -133,9 +153,6 @@ Copy-RequiredArtifact `
 Copy-RequiredArtifact `
     -Source (Join-Path $RepositoryRoot "official-mods/vulkan-mod/build/libs/vulkan-mod-$($Versions.vulkanMod)-official.jar") `
     -DestinationName "vulkan-mod-$($Versions.vulkanMod).jar"
-Copy-RequiredArtifact `
-    -Source (Join-Path $RepositoryRoot "official-mods/strategic-ai/build/libs/strategic-ai-$($Versions.strategicAi)-official.jar") `
-    -DestinationName "strategic-ai-$($Versions.strategicAi).jar"
 Copy-RequiredArtifact `
     -Source (Join-Path $RepositoryRoot 'official-mods/ini-essentials/docs/INI Essentials Unit Modding Reference.xlsx') `
     -DestinationName "INI-Essentials-Unit-Modding-Reference-$($Versions.iniEssentials).xlsx"

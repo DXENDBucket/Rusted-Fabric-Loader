@@ -2,6 +2,10 @@ plugins {
     id 'com.android.application'
 }
 
+// Build a verification artifact without silently generating a different release identity.
+def unsignedRelease = providers.gradleProperty('rustedFabricUnsignedRelease')
+        .map { it.toBoolean() }.getOrElse(false)
+
 android {
     namespace 'io.github.endx.rustedfabric.android.launcher'
     compileSdk 35
@@ -10,8 +14,8 @@ android {
         applicationId 'io.github.endx.rustedfabric.android.launcher'
         minSdk 27
         targetSdk 35
-        versionCode 33
-        versionName '0.15.7'
+        versionCode 34
+        versionName '0.15.8'
 
         ndk {
             abiFilters 'arm64-v8a'
@@ -45,7 +49,7 @@ android {
             // certificate. Keep both identities for in-place upgrades while producing a
             // non-debuggable release build. A future signing-key migration needs its own plan.
             applicationIdSuffix '.debug'
-            signingConfig signingConfigs.debug
+            if (!unsignedRelease) signingConfig signingConfigs.debug
             minifyEnabled false
         }
     }
@@ -537,10 +541,12 @@ tasks.configureEach {
 tasks.register('verifyNoGamePayload') {
     group = 'verification'
     description = 'Scans the launcher APK for forbidden game payloads and required JVM components.'
-    dependsOn 'assembleDebug'
+    dependsOn(unsignedRelease ? 'assembleRelease' : 'assembleDebug')
 
     doLast {
-        def apk = fileTree(layout.buildDirectory.dir('outputs/apk/debug')) {
+        def apk = unsignedRelease ? layout.buildDirectory
+                .file('outputs/apk/release/app-release-unsigned.apk').get().asFile :
+                fileTree(layout.buildDirectory.dir('outputs/apk/debug')) {
             include '*.apk'
         }.singleFile
         def forbidden = []
